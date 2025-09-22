@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mapa Interativo de Niterói – Acessibilidade</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+  <style>
+    body, html { margin:0; padding:0; height:100%; }
+    #map { height:100%; }
+    
+    /* Tela de criação de perfil */
+    .profile-modal {
+      display: flex;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0,0,0,0.8);
+      z-index: 2000;
+      justify-content: center;
+      align-items: center;
+    }
+    
+    .profile-container {
+      background: white;
+      border-radius: 10px;
+      padding: 0;
+      width: 90%;
+      max-width: 400px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+      text-align: center;
+    }
+    
+    .profile-header {
+      background: linear-gradient(135deg, #4CAF50, #45a049);
+      border-radius: 10px 10px 0 0;
+      padding: 20px;
+      color: white;
+    }
+    
+    .profile-header img {
+      width: 100px;
+      height: 100px;
+      object-fit: contain;
+      margin-bottom: 10px;
+    }
+    
+    .profile-header h2 {
+      margin: 10px 0 5px 0;
+      font-size: 24px;
+    }
+    
+    .profile-header p {
+      margin: 0;
+      opacity: 0.9;
+      font-size: 16px;
+    }
+    
+    .profile-form {
+      padding: 20px;
+    }
+    
+    .profile-form input {
+      width: 100%;
+      padding: 12px;
+      margin: 10px 0;
+      border: 2px solid #ddd;
+      border-radius: 5px;
+      font-size: 16px;
+      box-sizing: border-box;
+    }
+    
+    .profile-form button {
+      width: 100%;
+      padding: 12px;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      font-size: 16px;
+      cursor: pointer;
+      margin-top: 10px;
+      transition: background 0.3s;
+    }
+    
+    .profile-form button:hover {
+      background: #45a049;
+    }
+    
+    .hidden {
+      display: none;
+    }
+    
+    /* Controles da barra de pesquisa */
+    .search-container {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 1000;
+      background: white;
+      border-radius: 4px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      width: 300px;
+      max-height: 400px;
+      overflow: hidden;
+    }
+    
+    .search-box {
+      display: flex;
+      padding: 10px;
+      border-bottom: 1px solid #eee;
+    }
+    
+    .search-box input {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 3px;
+      font-size: 14px;
+    }
+    
+    .search-results {
+      max-height: 350px;
+      overflow-y: auto;
+    }
+    
+    .search-result-item {
+      padding: 10px;
+      border-bottom: 1px solid #f0f0f0;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    
+    .search-result-item:hover {
+      background-color: #f5f5f5;
+    }
+    
+    .search-result-item h4 {
+      margin: 0 0 5px 0;
+      font-size: 14px;
+    }
+    
+    .search-result-item p {
+      margin: 0;
+      font-size: 13px;
+      color: #666;
+    }
+    
+    .nota-geral {
+      display: inline-block;
+      background: #4CAF50;
+      color: white;
+      padding: 2px 6px;
+      border-radius: 10px;
+      font-size: 12px;
+      margin-top: 5px;
+    }
+
+    .popup-content { 
+      width:280px;
+      text-align:left; 
+      max-height: 380px;
+      overflow-y: auto;
+    }
+    .categoria { 
+      display:flex; 
+      align-items:center; 
+      margin:6px 0;
+    }
+    .categoria img { 
+      width:24px;
+      height:24px;
+      margin-right:8px;
+    }
+    .stars { 
+      display:flex; 
+      cursor:pointer; 
+      font-size:18px;
+    }
+    .stars span { color: gray; transition: color 0.2s; }
+    .stars span.hover, .stars span.selected { color: gold; }
+    .nota { 
+      margin-left:6px;
+      font-weight:bold; 
+      font-size: 14px;
+    }
+
+    /* Centralizando apenas a caixa de texto */
+    .review-container { 
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 6px;
+    }
+    
+    textarea { 
+      width: 90%;
+      height:50px;
+      resize:vertical; 
+      font-size: 13px;
+    }
+    
+    button { 
+      margin-top:5px; 
+      padding:5px;
+      cursor:pointer; 
+      width: 90%;
+      font-size: 13px;
+    }
+
+    .comments { 
+      max-height:100px;
+      overflow-y:auto; 
+      margin-top:8px;
+      border-top:1px solid #ccc; 
+      padding-top:5px; 
+      font-size:13px;
+    }
+    .comments li { margin-bottom:6px; }
+    
+    /* Estilos para a galeria de imagens - CENTRALIZADA */
+    .image-gallery {
+      margin: 8px 0;
+      border-top: 1px solid #eee;
+      padding-top: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    
+    .gallery-title {
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 6px;
+      color: #333;
+      text-align: center;
+      width: 100%;
+    }
+    
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      width: calc(100% - 16px);
+      max-width: 250px;
+      margin: 0 auto;
+    }
+    
+    .gallery-item {
+      border-radius: 3px;
+      overflow: hidden;
+      cursor: pointer;
+      height: 70px;
+      transition: transform 0.2s;
+    }
+    
+    .gallery-item:hover {
+      transform: scale(1.03);
+    }
+    
+    .gallery-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    
+    /* Modal para imagem ampliada */
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0,0,0,0.9);
+      justify-content: center;
+      align-items: center;
+    }
+    
+    .modal-content {
+      max-width: 90%;
+      max-height: 90%;
+    }
+    
+    .modal-close {
+      position: absolute;
+      top: 15px;
+      right: 15px;
+      color: white;
+      font-size: 30px;
+      cursor: pointer;
+    }
+
+    /* Ajustes no título e texto */
+    .popup-content h3 {
+      margin: 0 0 6px 0;
+      font-size: 16px;
+    }
+    
+    .popup-content p {
+      margin: 0 0 8px 0;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+<!-- Tela de criação de perfil -->
+<div id="profileModal" class="profile-modal">
+  <div class="profile-container">
+    <div class="profile-header">
+      <img src="https://i.imgur.com/XFP8PQS.png" alt="Ícone de Acessibilidade">
+      <h2>Bem-vindo ao Mapa Acessível</h2>
+      <p>Crie seu perfil para começar a explorar uma Niterói mais acessível</p>
+    </div>
+    <div class="profile-form">
+      <input type="text" id="usernameInput" placeholder="Digite seu nome de usuário" maxlength="20">
+      <button id="startButton">Começar a Explorar</button>
+    </div>
+  </div>
+</div>
+
+<div id="map" class="hidden"></div>
+
+<!-- Barra de pesquisa -->
+<div class="search-container hidden" id="searchContainer">
+  <div class="search-box">
+    <input type="text" id="search-input" placeholder="Pesquisar lugares...">
+  </div>
+  <div class="search-results" id="search-results"></div>
+</div>
+
+<!-- Modal para imagem ampliada -->
+<div id="imageModal" class="modal">
+  <span class="modal-close">&times;</span>
+  <img class="modal-content" id="modalImage">
+</div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script>
+// Variável global para armazenar o nome do usuário
+var usuarioAtual = null;
+
+// Elementos da interface
+const profileModal = document.getElementById('profileModal');
+const mapElement = document.getElementById('map');
+const searchContainer = document.getElementById('searchContainer');
+const usernameInput = document.getElementById('usernameInput');
+const startButton = document.getElementById('startButton');
+
+// Função para iniciar o aplicativo após criação do perfil
+function iniciarAplicativo() {
+  const username = usernameInput.value.trim();
+  
+  if (username === '') {
+    alert('Por favor, digite um nome de usuário!');
+    return;
+  }
+  
+  if (username.length < 3) {
+    alert('O nome de usuário deve ter pelo menos 3 caracteres!');
+    return;
+  }
+  
+  // Salvar o nome do usuário
+  usuarioAtual = username;
+  
+  // Esconder o modal de perfil e mostrar o mapa
+  profileModal.classList.add('hidden');
+  mapElement.classList.remove('hidden');
+  searchContainer.classList.remove('hidden');
+  
+  // Inicializar o mapa
+  inicializarMapa();
+}
+
+// Event listener para o botão de iniciar
+startButton.addEventListener('click', iniciarAplicativo);
+
+// Permitir iniciar com Enter
+usernameInput.addEventListener('keypress', function(e) {
+  if (e.key === 'Enter') {
+    iniciarAplicativo();
+  }
+});
+
+// Focar no input quando a página carregar
+window.addEventListener('load', function() {
+  usernameInput.focus();
+});
+
+// Função para inicializar o mapa (será chamada após criação do perfil)
+function inicializarMapa() {
+  // Criar o mapa focado em Niterói
+  var map = L.map('map').setView([-22.8832, -43.1034], 13);
+
+  // Adicionar camada do mapa
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  // Categorias com ícones do Imgur (links diretos terminando em .png)
+  var categorias = [
+    {nome: "Mobilidade", icone: "https://i.imgur.com/dqgAcLe.png"},
+    {nome: "Autismo", icone: "https://i.imgur.com/zOUaDJi.png"},
+    {nome: "Auditiva", icone: "https://i.imgur.com/tXAcys3.png"},
+    {nome: "Visual", icone: "https://i.imgur.com/xrELqz8.png"},
+    {nome: "Comunicação", icone: "https://i.imgur.com/3RJb9BU.png"}
+  ];
+
+  // Imagens para cada local (adicionando imagens genéricas para os novos locais)
+  var imagensLocais = {
+    "MAC - Museu de Arte Contemporânea": [
+      "https://i.imgur.com/eCd2dgv.jpeg",
+      "https://i.imgur.com/PFKTRLd.jpeg",
+      "https://i.imgur.com/toLtle6.jpeg",
+      "https://i.imgur.com/vniqPk1.jpeg"
+    ],
+    "Campo de São Bento": [
+      "https://i.imgur.com/WwGidf8.jpeg",
+      "https://i.imgur.com/O7i2Dci.jpeg",
+      "https://i.imgur.com/8P4WdwV.jpeg",
+      "https://i.imgur.com/QIyEYqg.jpeg"
+    ],
+    "Teatro Abel": [
+      "https://i.imgur.com/9RWxtsv.jpeg",
+      "https://i.imgur.com/nakh9QQ.jpeg",
+      "https://i.imgur.com/JWvITuS.jpeg",
+      "https://i.imgur.com/gsCalb7.jpeg"
+    ],
+    "Uni La Salle": [
+      "https://i.imgur.com/4gT9GYD.jpeg",
+      "https://i.imgur.com/Su9lu0l.jpeg",
+      "https://i.imgur.com/fW5ZB55.jpeg",
+      "https://i.imgur.com/jJVl9Dd.jpeg"
+    ],
+    "Plaza Shopping": [
+      "https://i.imgur.com/PvL9J7k.jpeg",
+      "https://i.imgur.com/AbfZ8uy.jpeg",
+      "https://i.imgur.com/VVcfLxI.jpeg",
+      "https://i.imgur.com/lAxUQuY.jpeg"
+    ],
+    "Parque da Cidade": [
+      "https://i.imgur.com/BBxKPTT.jpeg",
+      "https://i.imgur.com/FwrVop0.jpeg",
+      "https://i.imgur.com/AHz7XLG.jpeg",
+      "https://i.imgur.com/jL5M3qf.jpeg"
+    ],
+    "Praia de Icaraí": [
+      "https://i.imgur.com/placeholder1.jpg",
+      "https://i.imgur.com/placeholder2.jpg"
+    ],
+    "Museu do Ingá (Palácio Nilo Peçanha)": [
+      "https://i.imgur.com/placeholder1.jpg",
+      "https://i.imgur.com/placeholder2.jpg"
+    ],
+    "Solar do Jambeiro": [
+      "https://i.imgur.com/placeholder1.jpg",
+      "https://i.imgur.com/placeholder2.jpg"
+    ],
+    "Fortaleza de Santa Cruz da Barra": [
+      "https://i.imgur.com/placeholder1.jpg",
+      "https://i.imgur.com/placeholder2.jpg"
+    ]
+  };
+
+  // Locais - 6 originais + 4 novas localizações
+  var locais = {
+    // Locais originais
+    "MAC - Museu de Arte Contemporânea": { coord: [-22.9079194, -43.1259083], reviews: {}, comments: [] },
+    "Campo de São Bento": { coord: [-22.9042, -43.1074], reviews: {}, comments: [] },
+    "Teatro Abel": { coord: [-22.899427, -43.109210], reviews: {}, comments: [] },
+    "Uni La Salle": { coord: [-22.89671, -43.10686], reviews: {}, comments: [] },
+    "Plaza Shopping": { coord: [-22.89695, -43.12386], reviews: {}, comments: [] },
+    "Parque da Cidade": { coord: [-22.929722, -43.087778], reviews: {}, comments: [] },
+    
+    // Novas localizações
+    "Praia de Icaraí": { coord: [-22.90893, -43.11416], reviews: {}, comments: [] },
+    "Museu do Ingá (Palácio Nilo Peçanha)": { coord: [-22.90360, -43.12539], reviews: {}, comments: [] },
+    "Solar do Jambeiro": { coord: [-22.90333, -43.12825], reviews: {}, comments: [] },
+    "Fortaleza de Santa Cruz da Barra": { coord: [-22.951111, -43.111361], reviews: {}, comments: [] }
+  };
+
+  // Variável para controlar o popup aberto atualmente
+  var popupAberto = null;
+
+  // Função média
+  function media(arr){
+    if(arr.length===0) return 0;
+    return (arr.reduce((a,b)=>a+b,0)/arr.length).toFixed(1);
+  }
+
+  // Função para calcular a média geral de um local
+  function calcularMediaGeral(local) {
+    let todasNotas = [];
+    categorias.forEach(c => todasNotas = todasNotas.concat(local.reviews[c.nome]));
+    return media(todasNotas);
+  }
+
+  // Criar popups
+  Object.keys(locais).forEach(nome=>{
+    let local = locais[nome];
+    categorias.forEach(c=> local.reviews[c.nome] = []);
+
+    let marker = L.marker(local.coord).addTo(map);
+    local.marker = marker; // Guardar referência ao marcador
+
+    function criarPopup(){
+      let categoriasHTML = categorias.map(c=>{
+        let notas = local.reviews[c.nome];
+        let avg = media(notas);
+        let starsHTML = '';
+        for(let i=1;i<=5;i++){
+          let selected = (avg >= i) ? 'selected' : '';
+          starsHTML += `<span data-cat="${c.nome}" data-star="${i}" class="${selected}">&#9733;</span>`;
+        }
+        return `
+          <div class="categoria">
+            <img src="${c.icone}" alt="${c.nome}"/>
+            <div class="stars">${starsHTML}</div>
+            <span class="nota">${avg}</span>
+          </div>`;
+      }).join("");
+
+      let todasNotas = [];
+      categorias.forEach(c => todasNotas = todasNotas.concat(local.reviews[c.nome]));
+      let mediaGeral = media(todasNotas);
+
+      let commentsHTML = '';
+      if(local.comments.length>0){
+        commentsHTML = '<ul class="comments">';
+        local.comments.forEach(c=>{
+          commentsHTML += `<li><b>${c.autor || 'Usuário'}:</b> ${c.texto}<br><i>Notas: ${Object.entries(c.notas).map(([cat,val])=> `${cat}: ${val}⭐`).join(', ')}</i></li>`;
+        });
+        commentsHTML += '</ul>';
+      }
+      
+      // Gerar HTML da galeria de imagens
+      let galleryHTML = '';
+      if(imagensLocais[nome]) {
+        let imagesHTML = imagensLocais[nome].map((img, index) => 
+          `<div class="gallery-item" data-index="${index}">
+             <img src="${img}" alt="${nome} - Imagem ${index+1}">
+           </div>`
+        ).join('');
+        
+        galleryHTML = `
+          <div class="image-gallery">
+            <div class="gallery-title">Imagens do Local:</div>
+            <div class="gallery-grid">
+              ${imagesHTML}
+            </div>
+          </div>
+        `;
+      }
+
+      let popupHTML = `
+        <div class="popup-content">
+          <h3>${nome}</h3>
+          <p><b>Média Geral:</b> ${mediaGeral} ⭐</p>
+          ${categoriasHTML}
+          ${galleryHTML}
+          <div class="review-container">
+            <textarea placeholder="Escreva seu comentário"></textarea>
+            <button>Enviar avaliação</button>
+          </div>
+          ${commentsHTML}
+        </div>
+      `;
+      
+      // Atribuir o popup ao marcador com opção para fechar ao clicar em outro
+      marker.bindPopup(popupHTML, {
+        autoClose: true, 
+        closeOnClick: false,
+        closeOnEscapeKey: true,
+        maxWidth: 300
+      });
+      
+      // Evento para quando o popup é aberto
+      marker.on('popupopen', function() {
+        // Fechar o popup anteriormente aberto, se houver
+        if (popupAberto && popupAberto !== marker) {
+          popupAberto.closePopup();
+        }
+        // Definir este marcador como o popup aberto atual
+        popupAberto = marker;
+      });
+      
+      // Evento para quando o popup é fechado
+      marker.on('popupclose', function() {
+        // Se este era o popup aberto, limpar a referência
+        if (popupAberto === marker) {
+          popupAberto = null;
+        }
+      });
+    }
+
+    local.criarPopup = criarPopup;
+    criarPopup();
+  });
+
+  // Função para pesquisar locais
+  function pesquisarLocais(termo) {
+    const resultados = document.getElementById('search-results');
+    resultados.innerHTML = '';
+    
+    if (!termo) {
+      return;
+    }
+    
+    const termoLower = termo.toLowerCase();
+    const locaisEncontrados = Object.keys(locais).filter(nome => 
+      nome.toLowerCase().includes(termoLower)
+    );
+    
+    if (locaisEncontrados.length === 0) {
+      resultados.innerHTML = '<div class="search-result-item">Nenhum local encontrado</div>';
+      return;
+    }
+    
+    locaisEncontrados.forEach(nome => {
+      const local = locais[nome];
+      const mediaGeral = calcularMediaGeral(local);
+      
+      const item = document.createElement('div');
+      item.className = 'search-result-item';
+      item.innerHTML = `
+        <h4>${nome}</h4>
+        <p>Nota geral: <span class="nota-geral">${mediaGeral} ⭐</span></p>
+      `;
+      
+      item.addEventListener('click', () => {
+        // Fechar qualquer popup aberto
+        if (popupAberto) {
+          popupAberto.closePopup();
+        }
+        
+        // Centralizar o mapa no local
+        map.setView(local.coord, 16);
+        
+        // Abrir o popup do local
+        setTimeout(() => {
+          local.marker.openPopup();
+        }, 300);
+      });
+      
+      resultados.appendChild(item);
+    });
+  }
+
+  // Configurar a barra de pesquisa
+  document.getElementById('search-input').addEventListener('input', function(e) {
+    pesquisarLocais(e.target.value);
+  });
+
+  // Interação estrelas e comentários
+  map.on('popupopen', function(e){
+    const popup = e.popup._contentNode;
+    const stars = popup.querySelectorAll('.stars span');
+    const textarea = popup.querySelector('textarea');
+    const button = popup.querySelector('button');
+    const nome = e.popup.getContent().match(/<h3>(.*?)<\/h3>/)[1];
+
+    let tempRatings = {};
+    categorias.forEach(c=> tempRatings[c.nome] = 0);
+
+    stars.forEach(star=>{
+      star.addEventListener('mouseover', ()=>{
+        let n = parseInt(star.dataset.star);
+        let cat = star.dataset.cat;
+        stars.forEach(s=>{
+          if(s.dataset.cat===cat){
+            s.classList.toggle('hover', parseInt(s.dataset.star)<=n);
+          }
+        });
+      });
+      star.addEventListener('mouseout', ()=> stars.forEach(s=>s.classList.remove('hover')));
+      star.addEventListener('click', ()=>{
+        let n = parseInt(star.dataset.star);
+        let cat = star.dataset.cat;
+        tempRatings[cat] = n;
+        stars.forEach(s=>{
+          if(s.dataset.cat===cat){
+            s.classList.toggle('selected', parseInt(s.dataset.star)<=n);
+          }
+        });
+      });
+    });
+
+    // Adicionar eventos para as imagens da galeria
+    const galleryItems = popup.querySelectorAll('.gallery-item');
+    galleryItems.forEach(item => {
+      item.addEventListener('click', () => {
+        const imgSrc = item.querySelector('img').src;
+        openModal(imgSrc);
+      });
+    });
+
+    button.addEventListener('click', ()=>{
+      const text = textarea.value.trim();
+      let local = locais[nome];
+
+      let algumPreenchido = false;
+      let notasRegistradas = {};
+      categorias.forEach(c=>{
+        if(tempRatings[c.nome]>0){
+          local.reviews[c.nome].push(tempRatings[c.nome]);
+          notasRegistradas[c.nome] = tempRatings[c.nome];
+          algumPreenchido = true;
+        }
+      });
+
+      if(!algumPreenchido && text===''){
+        alert('Insira pelo menos uma nota ou comentário');
+        return;
+      }
+
+      if(text !== '' || algumPreenchido){
+        local.comments.push({
+          texto: text, 
+          notas: notasRegistradas,
+          autor: usuarioAtual // Usar o nome do usuário atual
+        });
+      }
+
+      textarea.value = '';
+      local.criarPopup();
+      e.popup._source.openPopup();
+      
+      // Atualizar a lista de pesquisa após nova avaliação
+      pesquisarLocais(document.getElementById('search-input').value);
+    });
+  });
+
+  // Funções para o modal de imagem
+  function openModal(src) {
+    const modal = document.getElementById('imageModal');
+    const modalImg = document.getElementById('modalImage');
+    modal.style.display = 'flex';
+    modalImg.src = src;
+  }
+
+  function closeModal() {
+    document.getElementById('imageModal').style.display = 'none';
+  }
+
+  // Event listeners para o modal
+  document.querySelector('.modal-close').addEventListener('click', closeModal);
+  document.getElementById('imageModal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+}
+</script>
+</body>
+</html>
